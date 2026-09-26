@@ -1,41 +1,64 @@
 # YukiWardrobe (Runtime/YukiWardrobe.cs)
 
-`TsiYuki.Wardrobe.YukiWardrobe : MonoBehaviour, IEditorOnly` — configuration
-component, one per avatar, anywhere inside the avatar hierarchy. Pure data;
-consumed and removed at build time.
+`TsiYuki.Wardrobe.YukiWardrobe : MonoBehaviour, IEditorOnly` — one wardrobe menu, placed anywhere inside the
+avatar. Several may coexist (for example Outfits and Hair); each becomes its own menu. Pure data, consumed and
+removed at build time. `[DisallowMultipleComponent]`.
 
-- `List<OutfitGroup> outfits` — the wardrobe. Order matters: the first outfit
-  is the spawn default and the toggle-off fallback.
-- `bool includeNone` — adds a "None" (nothing worn) menu option, default true.
-- `string parameterName` — synced int parameter name, default `WardrobeState`.
-- `string menuName` — label of the expressions-menu entry, default `Wardrobe`.
-- `bool saved` — whether parameters persist across worlds, default true.
+- `string displayName`, `Texture2D icon` — the menu's label and icon; an empty name uses the object's name.
+- `string parameterName` — the synced int parameter; empty generates `Wardrobe/<id>`.
+- `string id` — stable id of the wardrobe.
+- `bool saved` — whether selections persist across worlds and sessions, default true.
+- `Object menuParent` — where the menu is installed: a `VRCExpressionsMenu`, an object carrying a Modular Avatar
+  menu item, or another TsiYuki component that makes a menu. Null is the avatar's root menu. Held as `Object`
+  so the runtime assembly needs none of those types.
+- `List<WardrobeEntry> entries` — the menu, in menu order. Order is presentation only; values are stable.
+- `string defaultEntry` — id of the entry worn at spawn and when a menu toggle is switched off.
+- `List<WardrobeLook> looks` — one-click combinations of an entry and its pieces.
+- `GameObject changeEffect`, `float changeEffectDuration` (0.1–5 s, default 1) — an object (particles, sound)
+  switched on for a moment each time the outfit changes; keep it disabled in the scene.
+- `int nextValue` — next int value handed to a new entry.
 
-`TsiYuki.Wardrobe.OutfitGroup` (serializable):
+Methods:
 
-- `GameObject root` — parent whose direct children are the outfit's pieces.
-- `string category` — menu grouping label, default `Default`. Outfits in the
-  `Default` category sit at the wardrobe menu root; every other category gets
-  its own submenu.
-- `List<GameObject> toggleablePieces` — the direct children of `root` chosen
-  to get their own synced bool and menu toggle; empty means the outfit is a
-  single on/off unit.
-- `List<BlendshapeOverride> blendshapes` — avatar blendshapes to set while
-  this outfit is worn.
-- `List<ObjectOverride> objectOverrides` — objects elsewhere in the avatar
-  forced on or off while this outfit is worn, e.g. underwear an outfit needs
-  (on) or a bandage a tight outfit clips through (off). The same object may
-  be overridden by several outfits.
+- `WardrobeEntry FindEntry(string entryId)`, `WardrobePiece FindPiece(string pieceId)`.
+- `WardrobeEntry DefaultEntry` — the entry named by `defaultEntry`, else the first None or outfit with a root.
+- `bool EnsureIds()` — gives the wardrobe, every entry and every piece a stable id, gives every entry a unique
+  value in 1–255, and keeps each color's material list as long as the entry's color slots. Returns true when
+  anything changed. Runs from `OnValidate`. Ids and values are never derived from names or order, so renaming
+  or reordering keeps saved selections.
+- `static string NewId()` — a new 6-character id.
 
-`TsiYuki.Wardrobe.ObjectOverride` (serializable):
+`WardrobeEntry` (serializable) — one row of the menu:
 
-- `GameObject target` — object inside the avatar but outside any outfit root.
-- `bool enable` — active state while the outfit is worn (default on). Outfits
-  that don't mention the object restore its scene state at build time.
+- `string id`, `int value` — stable id, and the value of the wardrobe's int for this entry (0 is reserved for
+  "the default entry").
+- `EntryKind kind` — `Outfit`, or `None` (wears none of the outfits).
+- `GameObject root` — parent of the outfit; its direct children can be pieces.
+- `string displayName`, `Texture2D icon` — menu label and icon; an empty name uses the root's name.
+- `string category` — entries with a category are grouped into a submenu of that name.
+- `List<WardrobePiece> pieces` — children of `root` with their own toggle, in menu order.
+- `List<BlendshapeOverride> blendshapes`, `List<ObjectOverride> objectOverrides` — set while the entry is worn.
+- `OutfitMenuMode menuMode` — what happens to Modular Avatar menus shipped inside the outfit: `Absorb` (moved
+  into this entry's submenu, the default), `Keep` (installed where the outfit author meant) or `Hide`.
+- `List<ColorSlot> colorSlots`, `List<OutfitColor> colors` — material slots the entry's colors replace, and the
+  colors, one material per slot in the same order; the first color is the default.
+- `OutfitPlatform platform` — `All`, `PCOnly` or `MobileOnly`.
+- `WardrobePiece FindPiece(GameObject target)`.
 
-`TsiYuki.Wardrobe.BlendshapeOverride` (serializable):
+`WardrobePiece` (serializable) — a direct child of the outfit with its own toggle; its default is the object's
+active state in the scene.
 
-- `SkinnedMeshRenderer renderer` — mesh on the avatar (typically the body).
-- `string blendshape` — blendshape name on that mesh.
-- `float value` — weight (0–100) applied while the outfit is worn; other
-  outfits restore the value the mesh had at build time.
+- `string id` — stable id used in the parameter name, never derived from names.
+- `GameObject target`, `string displayName`, `Texture2D icon`.
+
+`BlendshapeOverride` — `SkinnedMeshRenderer renderer`, `string blendshape`, `float value` (0–100): the weight
+set while the entry is worn; other entries restore the value the mesh had at build time.
+
+`ObjectOverride` — `GameObject target`, `bool enable` (default true): an object outside every outfit forced to
+that state while the entry is worn; entries that don't mention it restore its scene state.
+
+`ColorSlot` — `Renderer renderer`, `int slot`. `OutfitColor` — `string displayName`, `Texture2D icon`,
+`List<Material> materials`.
+
+`WardrobeLook` — `string displayName`, `Texture2D icon`, `string entryId`, `List<LookPiece> pieces`
+(`string pieceId`, `bool on`). Pieces a look doesn't list go back to their defaults.

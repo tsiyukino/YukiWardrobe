@@ -34,6 +34,8 @@ namespace TsiYuki.Wardrobe.Editor
         Vector2 leftScroll, rightScroll;
         ReorderableList list;
         YukiWardrobe listOwner;
+        PiecesTab pieces;
+        PiecesTab Pieces => pieces ??= new PiecesTab(OnChanged);
 
         WardrobeSet set;
         List<Conflict> conflicts = new List<Conflict>();
@@ -179,8 +181,7 @@ namespace TsiYuki.Wardrobe.Editor
 
         const float LeftWidth = 260;
         static Color Divider => EditorGUIUtility.isProSkin ? new Color(0.1f, 0.1f, 0.1f) : new Color(0.6f, 0.6f, 0.6f);
-        static GUIStyle _padded, _content, _panelHeader, _cellLabel;
-        static GUIStyle CellLabel => _cellLabel ??= new GUIStyle(EditorStyles.label) { alignment = TextAnchor.MiddleLeft };
+        static GUIStyle _padded, _content, _panelHeader;
         static GUIStyle Padded => _padded ??= new GUIStyle { padding = new RectOffset(8, 8, 4, 4) };
         static GUIStyle Content => _content ??= new GUIStyle { padding = new RectOffset(10, 10, 8, 10) };
         static GUIStyle PanelHeader => _panelHeader ??= new GUIStyle(EditorStyles.toolbar) { fixedHeight = 22 };
@@ -566,7 +567,7 @@ namespace TsiYuki.Wardrobe.Editor
             switch (tab)
             {
                 case OutfitTab.General: DrawGeneral(config, entry); break;
-                case OutfitTab.Pieces: DrawPieces(config, entry); break;
+                case OutfitTab.Pieces: Pieces.Draw(config, entry); break;
                 case OutfitTab.Body: DrawBody(config, entry, model); break;
                 case OutfitTab.Objects: DrawObjects(config, entry); break;
                 case OutfitTab.Menus: DrawMenus(config, entry, resolved); break;
@@ -622,53 +623,6 @@ namespace TsiYuki.Wardrobe.Editor
             EditorGUILayout.LabelField(" ", L.Tr("ui.entry_value", entry.value), EditorStyles.miniLabel);
             if (config.DefaultEntry == entry)
                 EditorGUILayout.HelpBox(L["ui.default_outfit.help"], MessageType.None);
-        }
-
-        void DrawPieces(YukiWardrobe config, WardrobeEntry entry)
-        {
-            if (entry.root == null) return;
-            EditorGUILayout.LabelField(L["ui.pieces.help"], YukiGUI.WrapMini);
-            EditorGUILayout.Space(4);
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                GUILayout.Label(L["ui.col.object"], EditorStyles.miniBoldLabel, GUILayout.Width(180));
-                GUILayout.Label(L["ui.col.name"], EditorStyles.miniBoldLabel);
-                GUILayout.Label(L["ui.col.icon"], EditorStyles.miniBoldLabel, GUILayout.Width(110));
-                GUILayout.Label(L["ui.col.default"], EditorStyles.miniBoldLabel, GUILayout.Width(60));
-            }
-            foreach (Transform child in entry.root.transform)
-            {
-                var go = child.gameObject;
-                var piece = entry.FindPiece(go);
-                bool on = piece != null;
-                using (new EditorGUILayout.HorizontalScope())
-                {
-                    bool now = EditorGUILayout.ToggleLeft(child.name, on, GUILayout.Width(180));
-                    if (now != on)
-                    {
-                        UndoEdit.Begin(config, "Edit toggleable pieces");
-                        if (now) entry.pieces.Add(piece = new WardrobePiece { target = go });
-                        else entry.pieces.Remove(piece);
-                        config.EnsureIds();
-                        UndoEdit.End(config);
-                        OnChanged();
-                    }
-                    using (new EditorGUI.DisabledScope(!now || piece == null))
-                    {
-                        EditorGUI.BeginChangeCheck();
-                        var name = EditorGUILayout.TextField(piece?.displayName ?? "");
-                        var icon = (Texture2D)EditorGUILayout.ObjectField(piece?.icon, typeof(Texture2D), false, GUILayout.Width(110), IconHeight);
-                        if (EditorGUI.EndChangeCheck() && piece != null)
-                        {
-                            UndoEdit.Begin(config, "Edit piece");
-                            piece.displayName = name;
-                            piece.icon = icon;
-                            UndoEdit.End(config);
-                        }
-                        GUILayout.Label(go.activeSelf ? L["ui.on"] : L["ui.off"], CellLabel, GUILayout.Width(60), GUILayout.Height(EditorGUIUtility.singleLineHeight));
-                    }
-                }
-            }
         }
 
         void DrawBody(YukiWardrobe config, WardrobeEntry entry, WardrobeModel model)

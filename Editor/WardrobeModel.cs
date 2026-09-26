@@ -231,11 +231,17 @@ namespace TsiYuki.Wardrobe.Editor
 
         static void ResolvePieces(WardrobeEntry entry, ResolvedOutfit outfit, WardrobeModel model, Transform avatarRoot)
         {
-            // Hierarchy order, so the menu matches what the creator sees.
-            foreach (Transform child in entry.root.transform)
+            // List order is menu order; the creator drags it in the window.
+            var seen = new HashSet<GameObject>();
+            foreach (var piece in entry.pieces)
             {
-                var piece = entry.FindPiece(child.gameObject);
-                if (piece == null) continue;
+                if (piece == null || piece.target == null || !seen.Add(piece.target)) continue;
+                var child = piece.target.transform;
+                if (child.parent != entry.root.transform)
+                {
+                    model.Warnings.Add(new ModelWarning("warn.piece_not_child", piece.target, piece.target.name, entry.root.name));
+                    continue;
+                }
                 outfit.Pieces.Add(new ResolvedPiece
                 {
                     DisplayName = Fallback(piece.displayName, child.name),
@@ -247,9 +253,6 @@ namespace TsiYuki.Wardrobe.Editor
                     DefaultOn = child.gameObject.activeSelf,
                 });
             }
-            foreach (var piece in entry.pieces)
-                if (piece != null && piece.target != null && piece.target.transform.parent != entry.root.transform)
-                    model.Warnings.Add(new ModelWarning("warn.piece_not_child", piece.target, piece.target.name, entry.root.name));
         }
 
         static void ResolveBlendshapes(WardrobeEntry entry, ResolvedOutfit outfit, WardrobeModel model, Transform avatarRoot, Dictionary<string, BlendshapeChannel> channels)

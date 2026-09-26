@@ -15,3 +15,4 @@
 ## Decisions
 - [2026-07-15_component-ndmf-rewrite.md](decisions/2026-07-15_component-ndmf-rewrite.md) — why the tool was rewritten as a component + NDMF plugin.
 - [2026-09-26_share-by-field.md](decisions/2026-09-26_share-by-field.md) — why shared code lives in TsiYuki Core and one Core package per field (animation, texture, menus) rather than in each tool.
+- [2026-09-26_piece-order.md](decisions/2026-09-26_piece-order.md) — why a piece's menu position is its place in the pieces list, not in the hierarchy.

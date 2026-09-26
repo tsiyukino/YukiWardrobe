@@ -1,38 +1,46 @@
 # WardrobeModel (Editor/WardrobeModel.cs)
 
-Resolves a `YukiWardrobe` component into the model every other editor module
-consumes. State index assignment lives here and nowhere else: outfits keep
-their list order (outfit *i* → index *i*), so the first outfit owns index 0,
-which is the spawn default and the toggle-off fallback; None, when enabled,
-takes the index above every outfit.
+Resolves `YukiWardrobe` components into the model every other editor module reads. Entry values and piece ids
+come from the component and never from list order or names.
 
-- `static WardrobeModel Resolve(YukiWardrobe config, Transform avatarRoot)` —
-  validates outfits (null, outside-avatar, and duplicate roots are skipped
-  with a warning) and toggleable pieces (must be direct children of their
-  outfit root), assigns indices, computes avatar-relative paths and unique
-  sanitized parameter names, and captures each piece's `activeSelf` as its
-  default. Elements are emitted in hierarchy order regardless of selection
-  order.
+- `static WardrobeSet WardrobeSet.Resolve(Transform avatarRoot)` / `Resolve(Transform avatarRoot, bool mobile)`
+  — every wardrobe of the avatar, resolved together. An empty parameter name becomes `Wardrobe/<id>`; a name two
+  wardrobes share gets a warning. `IsMobileBuild` says whether the active build target is Android or iOS.
+  `For(YukiWardrobe config)` finds one model.
+- `static WardrobeModel Resolve(YukiWardrobe config, Transform avatarRoot, string parameterName, bool mobile)` —
+  one wardrobe.
 
-Model surface:
+What `Resolve` checks and skips, each with a warning: a second None, an entry without a root, a root outside
+the avatar or used twice, a piece that is not a direct child of its outfit root, a blendshape override outside
+the avatar or naming a missing blendshape, an object override outside the avatar or inside an outfit, a color
+slot outside the avatar, a look whose entry is gone, and a change effect outside the avatar. Entries for the
+other platform go to `ExcludedRoots`.
 
-- `string ParameterName`, `string MenuName`, `bool Saved` — settings with
-  fallbacks applied.
-- `bool IncludeNone`, `int NoneIndex` — the naked option; `NoneIndex` is
-  meaningful only when `IncludeNone`.
-- `List<ResolvedOutfit> Outfits` — `DisplayName`, `Index`, `Category`, `Path`,
-  `Root`, `Elements`, `BlendshapeValues` (channel key → weight).
-- `ResolvedElement` — `DisplayName`, `ParameterName`
-  (`<param>/<outfit>/<piece>`), `Path`, `DefaultOn`.
-- `List<BlendshapeChannel> BlendshapeChannels` — the union of avatar
-  blendshapes touched by any outfit: `Path`, `Blendshape`, `Baseline` (editor
-  value captured at resolve time), plus derived `Property` and `Key`.
-  Overrides pointing outside the avatar or at a nonexistent blendshape are
-  skipped with a warning.
-- `List<ObjectChannel> ObjectChannels` — the union of avatar objects forced
-  on/off by any outfit: `Path` plus `Baseline` (scene active state at resolve
-  time); each `ResolvedOutfit.ObjectValues` maps channel path → forced state.
-  Targets outside the avatar or inside any outfit root (already controlled by
-  outfit switching) are skipped with a warning.
-- `List<string> Warnings` — human-readable validation messages.
-- `int TotalBits` — 8 for the int plus 1 per toggleable piece.
+`WardrobeModel`:
+
+- `Config`, `ParameterName`, `LookParameter` (`<param>/Look`), `MenuName` (display name or object name),
+  `MenuIcon`, `Saved`.
+- `List<ResolvedOutfit> Entries` — in menu order, None included. `Outfits` is the same without None.
+- `ResolvedOutfit Default` — the component's default entry, else the first; its `IsDefault` is set.
+- `List<BlendshapeChannel> BlendshapeChannels` — the union of avatar blendshapes any entry sets: `Path`,
+  `Renderer`, `Blendshape`, `Baseline` (weight at resolve time), `Property`, `Key`.
+- `List<ObjectChannel> ObjectChannels` — the union of objects any entry forces: `Path`, `Target`, `Baseline`
+  (active state at resolve time).
+- `List<ResolvedLook> Looks` — `DisplayName`, `Icon`, `Value` (1-based), `EntryValue`, and the state of every
+  piece of that entry; pieces the look doesn't list keep their default.
+- `ChangeEffectPath`, `ChangeEffectDuration`, `ExcludedRoots`, `List<ModelWarning> Warnings` (`Key`, `Args`,
+  `Context`, localized `Message`).
+- `AllPieces`, `TotalBits` — 8 for the int, 1 per piece, 8 per entry with colors.
+- `ResolvedOutfit For(WardrobeEntry entry)`.
+
+`ResolvedOutfit`: `Source`, `Id`, `Value`, `IsNone`, `IsDefault`, `DisplayName`, `Icon`, `Category`, `Path` and
+`Root` (null for None), `Pieces`, `BlendshapeValues` (channel key → weight), `ObjectValues` (path → state),
+`MenuMode`, `Menus` (from `OutfitMenuScanner`), `ColorParameter` (`<param>/<entryId>/Color`, null with fewer than
+two colors) and `Colors`, and `HasSubmenu`.
+
+`ResolvedPiece`: `DisplayName` (the piece's name or the object's), `Icon`, `Id`, `ParameterName`
+(`<param>/<pieceId>`), `Path`, `Target`, `DefaultOn` (the object's `activeSelf`). Pieces come in the order of
+`WardrobeEntry.pieces`, which is the order the menu shows them in; a target listed twice counts once.
+
+`ResolvedColor`: `DisplayName` (or "Color N"), `Icon`, `Index`, and for each slot its path, renderer type, slot
+and material (the scene material when the color leaves the slot empty).

@@ -1,5 +1,16 @@
 # Changelog
 
+## [3.3.0] - 2026-09-26
+
+### Added
+- Pieces can be dragged into any order in the pieces tab, and the menu follows it. The tab lists the pieces
+  first, then the outfit's other children with an **Add** button.
+
+### Changed
+- A piece's place in the menu is its place in the pieces list, no longer its object's place in the hierarchy.
+  Saved selections are unaffected. Lists ticked in a different order than the hierarchy should be put back in
+  hierarchy order once, by dragging, if the old menu order is wanted.
+
 ## [3.2.0] - 2026-09-26
 
 ### Added

@@ -19,6 +19,9 @@ Layout:
   looks and parameter bits.
 - **Right, an entry:** try-on preview, icon rendering, making it the default and removing it, then tabs for its
   general settings, pieces, blendshape overrides, object overrides and the menus shipped inside the outfit.
+- **Pieces tab** (`Editor/PiecesTab.cs`): the entry's pieces in menu order, each with its object, menu name,
+  icon, default state and a remove button, reorderable by dragging; below them the outfit root's other direct
+  children, each with an **Add** button that appends it. A reorder is one undo step.
 
 Validation warnings, conflicts and parameter usage come from `WardrobeModel`/`WardrobeSet` and
 `ConflictChecker`.
