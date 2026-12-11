@@ -44,3 +44,16 @@ two colors) and `Colors`, and `HasSubmenu`.
 
 `ResolvedColor`: `DisplayName` (or "Color N"), `Icon`, `Index`, and for each slot its path, renderer type, slot
 and material (the scene material when the color leaves the slot empty).
+
+
+## Reveal areas (3.4.0)
+
+- `ResolvedReveal`: `Id`, `DisplayName`, its own `BlendshapeChannels` / `ObjectChannels` (baselines from the scene)
+  and the exposed values `BlendshapeValues` (channel key → weight) / `ObjectValues` (path → state). Areas with
+  nothing to set are dropped. `WardrobeModel.Reveals` keeps the wardrobe's order.
+- `ResolvedOutfit.Covers` and `ResolvedPiece.Covers`: the area ids from the component.
+- `static List<ResolvedPiece> CoveringPieces(ResolvedOutfit, string revealId)` and
+  `static bool IsExposed(ResolvedOutfit, string revealId, Func<ResolvedPiece, bool> isOn)`: the rule shared by
+  the build and the preview — with ticked pieces, bare when none of them is on; otherwise bare unless the outfit
+  itself is ticked.
+- Warning `warn.reveal_overlap` when an area sets a blendshape or object an outfit also overrides; the area wins.

@@ -5,7 +5,7 @@ using UnityEngine;
 namespace TsiYuki.Wardrobe.Editor
 {
     // "Try on" in the editor: shows one outfit (with its pieces, blendshapes,
-    // object overrides and a variant) in the scene through Unity's
+    // object overrides, revealed areas and a variant) in the scene through Unity's
     // AnimationMode, the same mechanism as the Animation window preview.
     // Nothing is written to the scene; stopping restores everything.
     [InitializeOnLoad]
@@ -114,6 +114,9 @@ namespace TsiYuki.Wardrobe.Editor
             clip.hideFlags = HideFlags.HideAndDontSave;
             foreach (var piece in model.AllPieces)
                 AnimatorBuilder.SetActiveCurve(clip, piece.Path, piece.DefaultOn);
+            if (outfit != null)
+                foreach (var reveal in model.Reveals)
+                    AnimatorBuilder.WriteReveal(clip, reveal, WardrobeModel.IsExposed(outfit, reveal.Id, p => p.DefaultOn));
             if (outfit != null && outfit.Colors.Count > 0)
             {
                 var chosen = outfit.Colors[Mathf.Clamp(color, 0, outfit.Colors.Count - 1)];

@@ -16,6 +16,8 @@ Also public, for the preview and the window:
 
 - `static AnimationClip BuildOutfitClip(WardrobeModel model, ResolvedOutfit worn)` — the pose of one outfit
   (None when `worn` is null).
+- `static void WriteReveal(AnimationClip clip, ResolvedReveal reveal, bool exposed)` — an area's channels,
+  covered or exposed.
 - `static void SetActiveCurve(AnimationClip clip, string path, bool active)`,
   `static void SetBlendshapeCurve(AnimationClip clip, BlendshapeChannel channel, float weight)`.
 - `const string OneParameter = "TsiYuki/Wardrobe/One"`.
@@ -32,6 +34,12 @@ Output shape:
   and is also entered on 0, which is what VRChat resets the parameter to.
 - **Pieces layer** (`<param>/Pieces`), when there are pieces: one state holding a Direct blend tree, with a 1D
   tree per piece on its float, Off at 0 and On at 1, each weighted by `TsiYuki/Wardrobe/One`.
+- **Reveal layer** per area (`<param>/Reveal/<area>`), after the pieces layer: a Covered and an Exposed state,
+  both writing every blendshape and object of the area (the scene value while covered, the area's value while
+  exposed). Any State transitions per entry value (and 0 for the default entry): an entry with pieces ticked for
+  the area goes to Exposed when all of them are below 0.5 and to Covered on any one above 0.5; an entry without
+  ticked pieces goes straight to Covered or Exposed by its own tick. The default state follows the default entry
+  with its pieces at their defaults. Being later, it wins over an outfit's override of the same channel.
 - **Color layer** per outfit with colors (the outfit's color int): a state per color swapping the materials of
   the slots that color changes; color 0 is the default state.
 - **Looks layer** (`<param>/Look`), when there are looks: an Idle default state and a state per look whose

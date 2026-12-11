@@ -13,6 +13,7 @@ namespace TsiYuki.Wardrobe.Editor
     // Builds the FX controller for one wardrobe:
     //  - an exclusive-switch layer driven by the int parameter,
     //  - one Direct Blend Tree layer holding every piece toggle,
+    //  - one layer per reveal area (exposed once nothing worn covers it),
     //  - one layer per outfit with colors,
     //  - a local-only layer that applies Looks through parameter drivers.
     // Everything is created in memory; the caller persists each object
@@ -47,6 +48,11 @@ namespace TsiYuki.Wardrobe.Editor
                     });
                 BuildPieceLayer(controller, model, pieces, persist);
             }
+
+            // After the outfit layer, so an area's values win over an outfit's
+            // own override of the same blendshape (the model warns about that).
+            foreach (var reveal in model.Reveals)
+                BuildRevealLayer(controller, model, reveal, persist);
 
             foreach (var outfit in model.Entries.Where(o => o.ColorParameter != null))
             {
@@ -163,6 +169,61 @@ namespace TsiYuki.Wardrobe.Editor
 
             var state = AnimatorGraph.AddState(sm, "Pieces", root, new Vector3(400, 0), persist);
             sm.defaultState = state;
+        }
+
+        // ------------------------------------------------------------ reveals
+
+        // Two states, Covered and Exposed, each writing every channel of the
+        // area. Any State transitions pick one from the worn entry (the int)
+        // and the piece toggles marked as covering the area: exposed when all
+        // of them are off, covered as soon as one is on. Only parameters the
+        // wardrobe already has are read, so this costs no synced bits.
+        static void BuildRevealLayer(AnimatorController controller, WardrobeModel model, ResolvedReveal reveal, Action<UnityEngine.Object> persist)
+        {
+            var sm = AnimatorGraph.AddLayer(controller, $"{model.ParameterName}/Reveal/{reveal.DisplayName}", persist);
+
+            var coveredClip = new AnimationClip { name = $"{reveal.DisplayName} Covered" };
+            var exposedClip = new AnimationClip { name = $"{reveal.DisplayName} Exposed" };
+            WriteReveal(coveredClip, reveal, false);
+            WriteReveal(exposedClip, reveal, true);
+            persist(coveredClip);
+            persist(exposedClip);
+
+            var covered = AnimatorGraph.AddState(sm, "Covered", coveredClip, new Vector3(400, 0), persist);
+            var exposed = AnimatorGraph.AddState(sm, "Exposed", exposedClip, new Vector3(400, 80), persist);
+            sm.defaultState = model.Default != null && WardrobeModel.IsExposed(model.Default, reveal.Id, p => p.DefaultOn) ? exposed : covered;
+
+            foreach (var entry in model.Entries)
+            {
+                var values = new List<int> { entry.Value };
+                if (entry.IsDefault) values.Add(0);
+                var pieces = WardrobeModel.CoveringPieces(entry, reveal.Id);
+                foreach (var value in values)
+                {
+                    if (pieces.Count == 0)
+                    {
+                        AnyState(sm, entry.Covers.Contains(reveal.Id) ? covered : exposed, model.ParameterName, value, persist);
+                        continue;
+                    }
+                    var bare = AnyState(sm, exposed, model.ParameterName, value, persist);
+                    foreach (var piece in pieces)
+                        bare.AddCondition(AnimatorConditionMode.Less, 0.5f, piece.ParameterName);
+                    foreach (var piece in pieces)
+                        AnyState(sm, covered, model.ParameterName, value, persist)
+                            .AddCondition(AnimatorConditionMode.Greater, 0.5f, piece.ParameterName);
+                }
+            }
+        }
+
+        static AnimatorStateTransition AnyState(AnimatorStateMachine sm, AnimatorState state, string parameter, int value, Action<UnityEngine.Object> persist) =>
+            AnimatorGraph.AddAnyStateTransition(sm, state, parameter, value, persist);
+
+        public static void WriteReveal(AnimationClip clip, ResolvedReveal reveal, bool exposed)
+        {
+            foreach (var channel in reveal.BlendshapeChannels)
+                SetBlendshapeCurve(clip, channel, exposed ? reveal.BlendshapeValues[channel.Key] : channel.Baseline);
+            foreach (var channel in reveal.ObjectChannels)
+                SetActiveCurve(clip, channel.Path, exposed ? reveal.ObjectValues[channel.Path] : channel.Baseline);
         }
 
         // ------------------------------------------------------------- colors

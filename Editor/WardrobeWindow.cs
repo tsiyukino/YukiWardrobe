@@ -19,7 +19,7 @@ namespace TsiYuki.Wardrobe.Editor
         static GUILayoutOption IconHeight => GUILayout.Height(EditorGUIUtility.singleLineHeight);
 
         enum Page { Item, MenuPreview, Issues }
-        enum OutfitTab { General, Pieces, Body, Objects, Menus, Variants }
+        enum OutfitTab { General, Pieces, Covers, Body, Objects, Menus, Variants }
 
         const int SettingsIndex = -1;
         const int LooksIndex = -2;
@@ -483,10 +483,192 @@ namespace TsiYuki.Wardrobe.Editor
                 OnChanged();
             }
 
+            DrawReveals(config);
+
             if (model != null)
             {
                 YukiGUI.Section(L["ui.summary"]);
                 EditorGUILayout.LabelField(L.Tr("ui.summary_text", model.Outfits.Count(), model.AllPieces.Count(), model.Looks.Count, model.TotalBits), YukiGUI.WrapMini);
+            }
+        }
+
+        // ------------------------------------------------------------ reveals
+
+        void DrawReveals(YukiWardrobe config)
+        {
+            YukiGUI.Section(L["ui.reveal"]);
+            EditorGUILayout.LabelField(L["ui.reveal.help"], YukiGUI.WrapMini);
+            if (config.reveals == null) config.reveals = new List<WardrobeReveal>();
+            WardrobeReveal removed = null;
+            foreach (var reveal in config.reveals)
+            {
+                if (reveal == null) continue;
+                using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+                {
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        EditorGUI.BeginChangeCheck();
+                        var name = EditorGUILayout.TextField(L["ui.reveal.name"], reveal.displayName);
+                        if (EditorGUI.EndChangeCheck())
+                        {
+                            UndoEdit.Begin(config, "Rename area");
+                            reveal.displayName = name;
+                            UndoEdit.End(config);
+                            OnChanged();
+                        }
+                        if (GUILayout.Button(new GUIContent("×", L["ui.remove"]), GUILayout.Width(22))) removed = reveal;
+                    }
+                    DrawBlendshapeRows(config, reveal.blendshapes);
+                    DrawObjectRows(config, reveal.objectOverrides);
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        if (GUILayout.Button(L["ui.reveal.add_blendshape"], EditorStyles.miniButton, GUILayout.Width(130)))
+                        {
+                            UndoEdit.Begin(config, "Add area blendshape");
+                            var body = avatar.GetComponentsInChildren<SkinnedMeshRenderer>(true).FirstOrDefault(r => r.name == "Body" || r.name == "Body_base");
+                            reveal.blendshapes.Add(new BlendshapeOverride { renderer = body, value = 100 });
+                            UndoEdit.End(config);
+                            OnChanged();
+                        }
+                        if (GUILayout.Button(L["ui.reveal.add_object"], EditorStyles.miniButton, GUILayout.Width(130)))
+                        {
+                            UndoEdit.Begin(config, "Add area object");
+                            reveal.objectOverrides.Add(new ObjectOverride { enable = true });
+                            UndoEdit.End(config);
+                            OnChanged();
+                        }
+                    }
+                }
+            }
+            if (removed != null)
+            {
+                UndoEdit.Begin(config, "Remove area");
+                config.reveals.Remove(removed);
+                foreach (var e in config.entries.Where(e => e != null))
+                {
+                    e.covers?.Remove(removed.id);
+                    foreach (var p in e.pieces.Where(p => p != null)) p.covers?.Remove(removed.id);
+                }
+                UndoEdit.End(config);
+                OnChanged();
+            }
+            if (GUILayout.Button(L["ui.reveal.add"], GUILayout.Width(120)))
+            {
+                UndoEdit.Begin(config, "Add area");
+                config.reveals.Add(new WardrobeReveal { displayName = L["ui.reveal.default_name"] + " " + (config.reveals.Count + 1) });
+                config.EnsureIds();
+                UndoEdit.End(config);
+                OnChanged();
+            }
+        }
+
+        void DrawBlendshapeRows(YukiWardrobe config, List<BlendshapeOverride> rows)
+        {
+            BlendshapeOverride remove = null;
+            foreach (var over in rows)
+            {
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    EditorGUI.BeginChangeCheck();
+                    var renderer = (SkinnedMeshRenderer)EditorGUILayout.ObjectField(over.renderer, typeof(SkinnedMeshRenderer), true, GUILayout.Width(150));
+                    var shape = BlendshapePopup(renderer, over.blendshape, GUILayout.Width(170));
+                    var value = EditorGUILayout.Slider(over.value, 0, 100);
+                    if (EditorGUI.EndChangeCheck())
+                    {
+                        UndoEdit.Begin(config, "Edit area blendshape");
+                        over.renderer = renderer;
+                        over.blendshape = shape;
+                        over.value = value;
+                        UndoEdit.End(config);
+                        OnChanged();
+                    }
+                    if (GUILayout.Button("×", GUILayout.Width(22))) remove = over;
+                }
+            }
+            if (remove == null) return;
+            UndoEdit.Begin(config, "Remove area blendshape");
+            rows.Remove(remove);
+            UndoEdit.End(config);
+            OnChanged();
+        }
+
+        void DrawObjectRows(YukiWardrobe config, List<ObjectOverride> rows)
+        {
+            ObjectOverride remove = null;
+            foreach (var over in rows)
+            {
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    EditorGUI.BeginChangeCheck();
+                    var target = (GameObject)EditorGUILayout.ObjectField(over.target, typeof(GameObject), true);
+                    var enable = GUILayout.Toggle(over.enable, over.enable ? L["ui.on"] : L["ui.off"], "Button", GUILayout.Width(60));
+                    if (EditorGUI.EndChangeCheck())
+                    {
+                        UndoEdit.Begin(config, "Edit area object");
+                        over.target = target;
+                        over.enable = enable;
+                        UndoEdit.End(config);
+                        OnChanged();
+                    }
+                    if (GUILayout.Button("×", GUILayout.Width(22))) remove = over;
+                }
+            }
+            if (remove == null) return;
+            UndoEdit.Begin(config, "Remove area object");
+            rows.Remove(remove);
+            UndoEdit.End(config);
+            OnChanged();
+        }
+
+        // One row per covering item, one tick box per area. A ticked piece
+        // takes the area over from the whole outfit, so the outfit's box for
+        // that area is greyed out.
+        void DrawCovers(YukiWardrobe config, WardrobeEntry entry)
+        {
+            EditorGUILayout.LabelField(L["ui.covers.help"], YukiGUI.WrapMini);
+            var reveals = (config.reveals ?? new List<WardrobeReveal>()).Where(r => r != null).ToList();
+            if (reveals.Count == 0)
+            {
+                EditorGUILayout.HelpBox(L["ui.covers.none"], MessageType.Info);
+                if (GUILayout.Button(L["ui.wardrobe_settings"], GUILayout.Width(140))) Select(SettingsIndex);
+                return;
+            }
+            if (entry.covers == null) entry.covers = new List<string>();
+            foreach (var p in entry.pieces.Where(p => p != null && p.covers == null)) p.covers = new List<string>();
+
+            const float NameWidth = 170, Column = 70;
+            EditorGUILayout.Space(4);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUILayout.Label("", GUILayout.Width(NameWidth));
+                foreach (var r in reveals)
+                    GUILayout.Label(WardrobeModel.Fallback(r.displayName, "?"), EditorStyles.miniBoldLabel, GUILayout.Width(Column));
+            }
+            var pieces = entry.pieces.Where(p => p != null && p.target != null).ToList();
+            CoverRow(config, L["ui.covers.whole"], entry.covers, reveals, NameWidth, Column,
+                     r => pieces.Any(p => p.covers.Contains(r.id)), true);
+            foreach (var piece in pieces)
+                CoverRow(config, WardrobeModel.Fallback(piece.displayName, piece.target.name), piece.covers, reveals, NameWidth, Column, r => false, false);
+        }
+
+        void CoverRow(YukiWardrobe config, string label, List<string> covers, List<WardrobeReveal> reveals,
+                      float nameWidth, float column, System.Func<WardrobeReveal, bool> overridden, bool bold)
+        {
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUILayout.Label(label, bold ? EditorStyles.boldLabel : EditorStyles.label, GUILayout.Width(nameWidth));
+                foreach (var r in reveals)
+                {
+                    bool on = covers.Contains(r.id);
+                    bool now;
+                    using (new EditorGUI.DisabledScope(overridden(r)))
+                        now = GUILayout.Toggle(on, GUIContent.none, GUILayout.Width(column));
+                    if (now == on) continue;
+                    UndoEdit.Begin(config, "Edit covers");
+                    if (now) covers.Add(r.id); else covers.Remove(r.id);
+                    UndoEdit.End(config);
+                    OnChanged();
+                }
             }
         }
 
@@ -556,7 +738,7 @@ namespace TsiYuki.Wardrobe.Editor
             // which None does not have; everything else applies to it as it does
             // to any other entry.
             var tabs = System.Enum.GetValues(typeof(OutfitTab)).Cast<OutfitTab>()
-                .Where(t => !isNone || (t != OutfitTab.Pieces && t != OutfitTab.Menus))
+                .Where(t => !isNone || (t != OutfitTab.Pieces && t != OutfitTab.Menus && t != OutfitTab.Covers))
                 .ToList();
             int current = tabs.IndexOf(tab);
             if (current < 0) current = 0;
@@ -568,6 +750,7 @@ namespace TsiYuki.Wardrobe.Editor
             {
                 case OutfitTab.General: DrawGeneral(config, entry); break;
                 case OutfitTab.Pieces: Pieces.Draw(config, entry); break;
+                case OutfitTab.Covers: DrawCovers(config, entry); break;
                 case OutfitTab.Body: DrawBody(config, entry, model); break;
                 case OutfitTab.Objects: DrawObjects(config, entry); break;
                 case OutfitTab.Menus: DrawMenus(config, entry, resolved); break;
@@ -582,6 +765,7 @@ namespace TsiYuki.Wardrobe.Editor
             switch (t)
             {
                 case OutfitTab.Pieces: n = g.pieces.Count; break;
+                case OutfitTab.Covers: n = (g.covers?.Count ?? 0) + g.pieces.Sum(p => p?.covers?.Count ?? 0); break;
                 case OutfitTab.Body: n = g.blendshapes.Count; break;
                 case OutfitTab.Objects: n = g.objectOverrides.Count; break;
                 case OutfitTab.Menus: n = r?.Menus.Count ?? 0; break;

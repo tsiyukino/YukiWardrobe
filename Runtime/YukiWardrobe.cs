@@ -42,6 +42,9 @@ namespace TsiYuki.Wardrobe
         public GameObject target;
         public string displayName = "";
         public Texture2D icon;
+
+        // Ids of the wardrobe's reveal areas this piece covers while it is on.
+        public List<string> covers = new List<string>();
     }
 
     [Serializable]
@@ -117,12 +120,30 @@ namespace TsiYuki.Wardrobe
 
         public OutfitPlatform platform = OutfitPlatform.All;
 
+        // Ids of the wardrobe's reveal areas the whole outfit covers. Only used
+        // for an area none of the outfit's pieces is marked for; once a piece
+        // is, the pieces decide.
+        public List<string> covers = new List<string>();
+
         public WardrobePiece FindPiece(GameObject target)
         {
             foreach (var p in pieces)
                 if (p != null && p.target == target) return p;
             return null;
         }
+    }
+
+    // A body area (chest, crotch, ...) and what happens once nothing worn
+    // covers it: blendshapes set and objects switched, for example
+    // Nipple_On to 100, or a separately modelled part switched on. While the
+    // area is covered they keep the values they have in the scene.
+    [Serializable]
+    public class WardrobeReveal
+    {
+        public string id = "";
+        public string displayName = "";
+        public List<BlendshapeOverride> blendshapes = new List<BlendshapeOverride>();
+        public List<ObjectOverride> objectOverrides = new List<ObjectOverride>();
     }
 
     [Serializable]
@@ -175,6 +196,9 @@ namespace TsiYuki.Wardrobe
         public string defaultEntry = "";
 
         public List<WardrobeLook> looks = new List<WardrobeLook>();
+
+        // Body areas revealed when every worn piece covering them is off.
+        public List<WardrobeReveal> reveals = new List<WardrobeReveal>();
 
         // Optional object (particles, sound) switched on for a moment each
         // time the outfit changes. Keep it disabled in the scene.
@@ -252,7 +276,19 @@ namespace TsiYuki.Wardrobe
                     while (c.materials.Count > e.colorSlots.Count) { c.materials.RemoveAt(c.materials.Count - 1); changed = true; }
                 }
             }
+
+            if (reveals == null) { reveals = new List<WardrobeReveal>(); changed = true; }
+            var revealIds = new HashSet<string>();
+            foreach (var r in reveals)
+                if (r != null && (string.IsNullOrEmpty(r.id) || !revealIds.Add(r.id))) { r.id = Unique(revealIds); changed = true; }
             return changed;
+        }
+
+        public WardrobeReveal FindReveal(string revealId)
+        {
+            foreach (var r in reveals)
+                if (r != null && r.id == revealId) return r;
+            return null;
         }
 
         public static string NewId() => Guid.NewGuid().ToString("N").Substring(0, 6);

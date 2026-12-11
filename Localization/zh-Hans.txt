@@ -60,6 +60,7 @@ ui.platform.MobileOnly = 仅 Quest / 移动端
 ui.default_outfit.help = 这是默认项：进入世界时和关掉菜单开关时都会穿它。
 ui.tab.General = 常规
 ui.tab.Pieces = 单件
+ui.tab.Covers = 遮挡
 ui.tab.Body = 身体
 ui.tab.Objects = 其它物体
 ui.tab.Menus = 菜单
@@ -132,3 +133,15 @@ ui.col.object = 物体
 ui.col.name = 菜单显示名
 ui.col.icon = 图标
 ui.col.default = 默认
+
+ui.covers.help = 勾选这套衣服遮住哪些部位。某个部位只要有单件勾了，就由单件决定：任一勾选的单件开着就算遮住，全部关掉就露出。没有单件勾选时，看“整套衣服”这一行。
+ui.covers.none = 还没有部位。先在“衣柜设置 → 露出”里添加（比如“胸”“下体”）。
+ui.covers.whole = 整套衣服
+ui.reveal = 露出
+ui.reveal.help = 穿着的衣物都不再遮住某个部位时，自动设置下面的 blendshape、开关下面的物体（比如 Nipple_On = 100，或打开单独建模的部位）。遮住时恢复场景里的值。每套衣服遮住哪些部位，在它的“遮挡”页勾选。不占同步参数。
+ui.reveal.add = 添加部位
+ui.reveal.name = 部位名称
+ui.reveal.default_name = 部位
+ui.reveal.add_blendshape = + Blendshape
+ui.reveal.add_object = + 物体
+warn.reveal_overlap = “{0}”既被某套衣服设置，又被露出部位“{1}”设置；以露出部位为准。

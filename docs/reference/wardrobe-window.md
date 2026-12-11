@@ -25,3 +25,13 @@ Layout:
 
 Validation warnings, conflicts and parameter usage come from `WardrobeModel`/`WardrobeSet` and
 `ConflictChecker`.
+
+
+## Reveal and Covers (3.4.0)
+
+- Wardrobe settings end with **Reveal**: one box per area with its name, blendshape rows (renderer, blendshape,
+  value) and object rows (object, on/off), **+ Blendshape**, **+ Object**, and **Add area**. Removing an area also
+  removes its ticks from every outfit and piece.
+- Outfits (not None) get a **Covers** tab: a grid with **Whole outfit** and every piece as rows and the areas as
+  columns. A Whole outfit box is greyed out for an area some piece is ticked for, since the pieces decide then.
+  With no areas yet it points to the wardrobe settings.

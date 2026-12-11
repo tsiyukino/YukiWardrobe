@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.4.0] - 2026-12-11
+
+### Added
+- **Reveal** in the wardrobe settings: body areas (for example Chest, Crotch) with the blendshapes and objects to
+  set once nothing worn covers them, such as Nipple_On to 100 or a separately modelled part switched on. While an
+  area is covered they keep their scene values.
+- A **Covers** tab on every outfit: one row for the whole outfit and one per piece, one tick box per area. Once a
+  piece is ticked for an area the pieces decide (covered while any ticked piece is on); otherwise the outfit's own
+  tick does.
+- One FX layer per area, driven only by the wardrobe's existing parameters, so revealing costs no synced bits.
+  **Try on** shows the revealed areas too.
+
 ## [3.3.0] - 2026-09-26
 
 ### Added

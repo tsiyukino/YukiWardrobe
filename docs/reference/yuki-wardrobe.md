@@ -62,3 +62,13 @@ that state while the entry is worn; entries that don't mention it restore its sc
 
 `WardrobeLook` — `string displayName`, `Texture2D icon`, `string entryId`, `List<LookPiece> pieces`
 (`string pieceId`, `bool on`). Pieces a look doesn't list go back to their defaults.
+
+
+## Reveal areas (3.4.0)
+
+- `List<WardrobeReveal> reveals` on the wardrobe. `WardrobeReveal`: `id` (stable, from `EnsureIds`),
+  `displayName`, `List<BlendshapeOverride> blendshapes`, `List<ObjectOverride> objectOverrides` — what is set
+  once the area is bare.
+- `List<string> covers` on `WardrobeEntry` and on `WardrobePiece`: ids of the areas it covers. A piece covers
+  while it is on. The outfit's own list only counts for an area none of its pieces lists.
+- `WardrobeReveal FindReveal(string id)`.
